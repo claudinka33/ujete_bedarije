@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 2678400, // 31 dni — slike v Blob imajo unikatne URL-je
     remotePatterns: [
       { protocol: 'https', hostname: '*.public.blob.vercel-storage.com' },
     ],
@@ -14,21 +16,12 @@ const nextConfig = {
       static: 0,
     },
   },
-  // Force no browser/CDN cache on admin pages and homepage so gallery
-  // updates show immediately.
+  // Admin strani nikoli v cache. Javne strani so ISR in se osvežijo ob vsaki
+  // spremembi v CMS-ju (revalidatePublic).
   async headers() {
     return [
       {
         source: '/admin/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'no-store, no-cache, must-revalidate, max-age=0',
-          },
-        ],
-      },
-      {
-        source: '/',
         headers: [
           {
             key: 'Cache-Control',

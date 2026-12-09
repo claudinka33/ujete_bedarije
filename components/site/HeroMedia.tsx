@@ -1,4 +1,6 @@
 import Script from 'next/script';
+import Image from 'next/image';
+import { isOptimizable } from '@/lib/img';
 
 interface Props {
   instagramUrl?: string;
@@ -56,12 +58,14 @@ export default function HeroMedia({ instagramUrl, imageUrl }: Props) {
     return (
       <div className="w-full max-w-md mx-auto">
         <div className="relative aspect-[4/5] rounded-xl overflow-hidden shadow-xl">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src={imageUrl}
             alt="Ujete Bedarije photo booth"
-            className="w-full h-full object-cover"
-            loading="eager"
+            fill
+            sizes="(min-width: 768px) 448px, 100vw"
+            priority
+            unoptimized={!isOptimizable(imageUrl)}
+            className="object-cover"
           />
         </div>
       </div>

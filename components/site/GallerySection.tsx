@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, Images, Calendar } from 'lucide-react';
+import Image from 'next/image';
 import type { Gallery, GalleryPhoto } from '@/lib/queries';
+import { isOptimizable, optimizedSrc } from '@/lib/img';
 
 interface GalleryWithPhotos extends Gallery {
   photos: GalleryPhoto[];
@@ -95,12 +97,13 @@ export default function GallerySection({ galleries }: Props) {
             >
               <div className="block w-full aspect-video bg-bg overflow-hidden relative">
                 {g.cover_photo_url ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
+                  <Image
                     src={g.cover_photo_url}
                     alt={g.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
+                    fill
+                    sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
+                    unoptimized={!isOptimizable(g.cover_photo_url)}
+                    className="object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-muted">
@@ -188,12 +191,13 @@ export default function GallerySection({ galleries }: Props) {
                   onClick={() => setLightbox({ gid: gridGallery.id, pidx: idx })}
                   className="group relative aspect-square rounded-lg overflow-hidden bg-white/5 focus:outline-none focus:ring-2 focus:ring-white"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={p.photo_url}
                     alt={p.alt_text || gridGallery.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    loading="lazy"
+                    fill
+                    sizes="(min-width: 768px) 25vw, 50vw"
+                    unoptimized={!isOptimizable(p.photo_url)}
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
                 </button>
@@ -250,7 +254,7 @@ export default function GallerySection({ galleries }: Props) {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={lightboxPhoto.photo_url}
+              src={optimizedSrc(lightboxPhoto.photo_url)}
               alt={lightboxPhoto.alt_text || lightboxGallery.title}
               className="max-h-[80vh] w-auto object-contain"
             />

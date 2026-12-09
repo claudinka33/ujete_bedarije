@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import Image from 'next/image';
 import type { HeroMediaItem } from '@/lib/queries';
+import { isOptimizable, optimizedSrc } from '@/lib/img';
 
 interface Props {
   items: HeroMediaItem[];
@@ -74,6 +76,7 @@ export default function HeroCarousel({ items }: Props) {
               onClick={() => setLightboxIdx(idx)}
               className={spanClass}
               compact={items.length > 2}
+              priority={idx < 2}
             />
           );
         })}
@@ -122,7 +125,7 @@ export default function HeroCarousel({ items }: Props) {
             {activeItem.media_type === 'image' ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
-                src={activeItem.media_url}
+                src={optimizedSrc(activeItem.media_url)}
                 alt={activeItem.caption || 'Ujete Bedarije'}
                 className="max-h-[85vh] w-auto object-contain"
               />
@@ -154,9 +157,10 @@ interface CardProps {
   onClick: () => void;
   className?: string;
   compact?: boolean;
+  priority?: boolean;
 }
 
-function HeroCard({ item, onClick, className, compact }: CardProps) {
+function HeroCard({ item, onClick, className, compact, priority }: CardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Pause video when it scrolls out of view, resume when back in
@@ -188,12 +192,14 @@ function HeroCard({ item, onClick, className, compact }: CardProps) {
       } ${className || ''}`}
     >
       {item.media_type === 'image' ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
+        <Image
           src={item.media_url}
           alt={item.caption || 'Ujete Bedarije'}
-          className="w-full h-full object-cover"
-          loading="eager"
+          fill
+          sizes="(min-width: 768px) 288px, 50vw"
+          priority={priority}
+          unoptimized={!isOptimizable(item.media_url)}
+          className="object-cover"
         />
       ) : (
         <video

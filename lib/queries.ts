@@ -1,4 +1,5 @@
 import { sql } from './db';
+import { revalidatePath } from 'next/cache';
 
 // =============================================================
 // TYPES
@@ -341,7 +342,7 @@ export async function getPackage(id: number): Promise<Package | null> {
   return (rows[0] as Package) || null;
 }
 
-export async function createPackage(input: PackageInput): Promise<Package> {
+async function _createPackage(input: PackageInput): Promise<Package> {
   const rows = await sql`
     INSERT INTO packages (
       slug, name, duration_hours, duration_label,
@@ -359,7 +360,7 @@ export async function createPackage(input: PackageInput): Promise<Package> {
   return rows[0] as Package;
 }
 
-export async function updatePackage(id: number, input: PackageInput): Promise<Package> {
+async function _updatePackage(id: number, input: PackageInput): Promise<Package> {
   const rows = await sql`
     UPDATE packages SET
       slug = ${input.slug},
@@ -381,7 +382,7 @@ export async function updatePackage(id: number, input: PackageInput): Promise<Pa
   return rows[0] as Package;
 }
 
-export async function deletePackage(id: number): Promise<void> {
+async function _deletePackage(id: number): Promise<void> {
   await sql`DELETE FROM packages WHERE id = ${id}`;
 }
 
@@ -397,7 +398,7 @@ export interface ExtraInput {
   published: boolean;
 }
 
-export async function createExtra(input: ExtraInput): Promise<Extra> {
+async function _createExtra(input: ExtraInput): Promise<Extra> {
   const rows = await sql`
     INSERT INTO extras (slug, name, price, sort_order, published)
     VALUES (${input.slug}, ${input.name}, ${input.price}, ${input.sort_order}, ${input.published})
@@ -406,7 +407,7 @@ export async function createExtra(input: ExtraInput): Promise<Extra> {
   return rows[0] as Extra;
 }
 
-export async function updateExtra(id: number, input: ExtraInput): Promise<Extra> {
+async function _updateExtra(id: number, input: ExtraInput): Promise<Extra> {
   const rows = await sql`
     UPDATE extras SET
       slug = ${input.slug},
@@ -420,7 +421,7 @@ export async function updateExtra(id: number, input: ExtraInput): Promise<Extra>
   return rows[0] as Extra;
 }
 
-export async function deleteExtra(id: number): Promise<void> {
+async function _deleteExtra(id: number): Promise<void> {
   await sql`DELETE FROM extras WHERE id = ${id}`;
 }
 
@@ -435,7 +436,7 @@ export async function getAllSettings(): Promise<Array<{ key: string; value: stri
   return rows as Array<{ key: string; value: string | null; description: string | null }>;
 }
 
-export async function upsertSetting(key: string, value: string): Promise<void> {
+async function _upsertSetting(key: string, value: string): Promise<void> {
   await sql`
     INSERT INTO settings (key, value)
     VALUES (${key}, ${value})
@@ -509,7 +510,7 @@ export async function createPublicReview(input: PublicReviewInput): Promise<Revi
   return rows[0] as Review;
 }
 
-export async function createReview(input: ReviewInput): Promise<Review> {
+async function _createReview(input: ReviewInput): Promise<Review> {
   const rows = await sql`
     INSERT INTO reviews (
       reviewer_name, reviewer_initial, avatar_variant,
@@ -524,7 +525,7 @@ export async function createReview(input: ReviewInput): Promise<Review> {
   return rows[0] as Review;
 }
 
-export async function updateReview(id: number, input: ReviewInput): Promise<Review> {
+async function _updateReview(id: number, input: ReviewInput): Promise<Review> {
   const rows = await sql`
     UPDATE reviews SET
       reviewer_name = ${input.reviewer_name},
@@ -543,7 +544,7 @@ export async function updateReview(id: number, input: ReviewInput): Promise<Revi
   return rows[0] as Review;
 }
 
-export async function deleteReview(id: number): Promise<void> {
+async function _deleteReview(id: number): Promise<void> {
   await sql`DELETE FROM reviews WHERE id = ${id}`;
 }
 
@@ -567,7 +568,7 @@ export async function getAllFaqItems(): Promise<FaqItem[]> {
   return rows as FaqItem[];
 }
 
-export async function createFaqItem(input: FaqInput): Promise<FaqItem> {
+async function _createFaqItem(input: FaqInput): Promise<FaqItem> {
   const rows = await sql`
     INSERT INTO faq_items (question, answer, sort_order, published)
     VALUES (${input.question}, ${input.answer}, ${input.sort_order}, ${input.published})
@@ -576,7 +577,7 @@ export async function createFaqItem(input: FaqInput): Promise<FaqItem> {
   return rows[0] as FaqItem;
 }
 
-export async function updateFaqItem(id: number, input: FaqInput): Promise<FaqItem> {
+async function _updateFaqItem(id: number, input: FaqInput): Promise<FaqItem> {
   const rows = await sql`
     UPDATE faq_items SET
       question = ${input.question},
@@ -589,7 +590,7 @@ export async function updateFaqItem(id: number, input: FaqInput): Promise<FaqIte
   return rows[0] as FaqItem;
 }
 
-export async function deleteFaqItem(id: number): Promise<void> {
+async function _deleteFaqItem(id: number): Promise<void> {
   await sql`DELETE FROM faq_items WHERE id = ${id}`;
 }
 
@@ -672,6 +673,23 @@ export async function getPublicGalleryBySlug(slug: string): Promise<GalleryWithP
   return { ...gallery, photos: photos as GalleryPhoto[] };
 }
 
+/** Public: all published galleries with their photos in 2 queries (namesto N+1). */
+export async function getPublicGalleriesWithPhotos(): Promise<GalleryWithPhotos[]> {
+  const galleries = await getPublicGalleries();
+  if (galleries.length === 0) return [];
+  const ids = galleries.map((g) => g.id);
+  const photos = (await sql`
+    SELECT id, gallery_id, photo_url, blob_pathname, alt_text, width, height, sort_order
+    FROM gallery_photos
+    WHERE gallery_id = ANY(${ids})
+    ORDER BY sort_order ASC, id ASC
+  `) as GalleryPhoto[];
+  return galleries.map((g) => ({
+    ...g,
+    photos: photos.filter((p) => p.gallery_id === g.id),
+  }));
+}
+
 /** Admin: all galleries */
 export async function getAllGalleries(): Promise<Gallery[]> {
   const rows = await sql`
@@ -704,7 +722,7 @@ export async function getGalleryById(id: number): Promise<GalleryWithPhotos | nu
   return { ...gallery, photos: photos as GalleryPhoto[] };
 }
 
-export async function createGallery(input: GalleryInput): Promise<Gallery> {
+async function _createGallery(input: GalleryInput): Promise<Gallery> {
   await sql`
     INSERT INTO galleries
       (slug, title, event_type, event_date, description, cover_photo_url, published, sort_order)
@@ -722,7 +740,7 @@ export async function createGallery(input: GalleryInput): Promise<Gallery> {
   return rows[0] as Gallery;
 }
 
-export async function updateGallery(id: number, input: GalleryInput): Promise<Gallery> {
+async function _updateGallery(id: number, input: GalleryInput): Promise<Gallery> {
   await sql`
     UPDATE galleries SET
       slug = ${input.slug},
@@ -744,7 +762,7 @@ export async function updateGallery(id: number, input: GalleryInput): Promise<Ga
   return rows[0] as Gallery;
 }
 
-export async function deleteGallery(id: number): Promise<GalleryPhoto[]> {
+async function _deleteGallery(id: number): Promise<GalleryPhoto[]> {
   // Return photos so caller can also delete blobs
   const photos = await sql`
     SELECT id, gallery_id, photo_url, blob_pathname, alt_text, width, height, sort_order
@@ -759,7 +777,7 @@ export async function countGalleryPhotos(galleryId: number): Promise<number> {
   return (rows[0] as { c: number }).c;
 }
 
-export async function addGalleryPhoto(input: {
+async function _addGalleryPhoto(input: {
   gallery_id: number;
   photo_url: string;
   blob_pathname?: string | null;
@@ -802,7 +820,7 @@ export async function getGalleryPhotoById(id: number): Promise<GalleryPhoto | nu
   return (rows[0] as GalleryPhoto) ?? null;
 }
 
-export async function deleteGalleryPhoto(id: number): Promise<GalleryPhoto | null> {
+async function _deleteGalleryPhoto(id: number): Promise<GalleryPhoto | null> {
   const photo = await getGalleryPhotoById(id);
   if (!photo) return null;
   await sql`DELETE FROM gallery_photos WHERE id = ${id}`;
@@ -819,11 +837,11 @@ export async function deleteGalleryPhoto(id: number): Promise<GalleryPhoto | nul
   return photo;
 }
 
-export async function setGalleryCover(galleryId: number, photoUrl: string): Promise<void> {
+async function _setGalleryCover(galleryId: number, photoUrl: string): Promise<void> {
   await sql`UPDATE galleries SET cover_photo_url = ${photoUrl} WHERE id = ${galleryId}`;
 }
 
-export async function reorderGalleryPhotos(orderedIds: number[]): Promise<void> {
+async function _reorderGalleryPhotos(orderedIds: number[]): Promise<void> {
   for (let i = 0; i < orderedIds.length; i++) {
     await sql`UPDATE gallery_photos SET sort_order = ${i + 1} WHERE id = ${orderedIds[i]}`;
   }
@@ -871,7 +889,7 @@ export async function countHeroMedia(): Promise<number> {
   return (rows[0] as { c: number }).c;
 }
 
-export async function addHeroMedia(input: {
+async function _addHeroMedia(input: {
   media_type: 'image' | 'video';
   media_url: string;
   blob_pathname?: string | null;
@@ -900,15 +918,61 @@ export async function getHeroMediaById(id: number): Promise<HeroMediaItem | null
   return (rows[0] as HeroMediaItem) ?? null;
 }
 
-export async function deleteHeroMedia(id: number): Promise<HeroMediaItem | null> {
+async function _deleteHeroMedia(id: number): Promise<HeroMediaItem | null> {
   const existing = await getHeroMediaById(id);
   if (!existing) return null;
   await sql`DELETE FROM hero_media WHERE id = ${id}`;
   return existing;
 }
 
-export async function setHeroMediaOrder(orderedIds: number[]): Promise<void> {
+async function _setHeroMediaOrder(orderedIds: number[]): Promise<void> {
   for (let i = 0; i < orderedIds.length; i++) {
     await sql`UPDATE hero_media SET sort_order = ${i + 1} WHERE id = ${orderedIds[i]}`;
   }
 }
+
+
+// ---------------------------------------------------------------------------
+// Cache invalidation
+// Javne strani so statično predpomnjene (ISR) zaradi hitrosti. Vsaka sprememba
+// vsebine v CMS-ju takoj osveži predpomnilnik, zato so spremembe vidne takoj.
+// ---------------------------------------------------------------------------
+export function revalidatePublic(): void {
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {
+    console.warn('revalidatePublic skipped:', e);
+  }
+}
+
+function withRevalidate<A extends unknown[], R>(fn: (...args: A) => Promise<R>) {
+  return async (...args: A): Promise<R> => {
+    const result = await fn(...args);
+    revalidatePublic();
+    return result;
+  };
+}
+
+export const createPackage = withRevalidate(_createPackage);
+export const updatePackage = withRevalidate(_updatePackage);
+export const deletePackage = withRevalidate(_deletePackage);
+export const createExtra = withRevalidate(_createExtra);
+export const updateExtra = withRevalidate(_updateExtra);
+export const deleteExtra = withRevalidate(_deleteExtra);
+export const upsertSetting = withRevalidate(_upsertSetting);
+export const createReview = withRevalidate(_createReview);
+export const updateReview = withRevalidate(_updateReview);
+export const deleteReview = withRevalidate(_deleteReview);
+export const createFaqItem = withRevalidate(_createFaqItem);
+export const updateFaqItem = withRevalidate(_updateFaqItem);
+export const deleteFaqItem = withRevalidate(_deleteFaqItem);
+export const createGallery = withRevalidate(_createGallery);
+export const updateGallery = withRevalidate(_updateGallery);
+export const deleteGallery = withRevalidate(_deleteGallery);
+export const addGalleryPhoto = withRevalidate(_addGalleryPhoto);
+export const deleteGalleryPhoto = withRevalidate(_deleteGalleryPhoto);
+export const setGalleryCover = withRevalidate(_setGalleryCover);
+export const reorderGalleryPhotos = withRevalidate(_reorderGalleryPhotos);
+export const addHeroMedia = withRevalidate(_addHeroMedia);
+export const deleteHeroMedia = withRevalidate(_deleteHeroMedia);
+export const setHeroMediaOrder = withRevalidate(_setHeroMediaOrder);

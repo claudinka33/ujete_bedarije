@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getSettings } from '@/lib/queries';
 import { ArrowLeft } from 'lucide-react';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 600;
 
 export const metadata: Metadata = {
   title: 'Pravila zasebnosti | Ujete Bedarije',

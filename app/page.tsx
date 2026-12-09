@@ -4,41 +4,34 @@ import {
   getReviews,
   getFaqItems,
   getSettings,
-  getPublicGalleries,
-  type GalleryWithPhotos,
-  getPublicGalleryBySlug,
+  getPublicGalleriesWithPhotos,
   getPublicHeroMedia,
 } from '@/lib/queries';
 import { Check, Phone, Mail, Star } from 'lucide-react';
-import { unstable_noStore as noStore } from 'next/cache';
 import BookingProvider from '@/components/booking/BookingProvider';
 import BookingButton from '@/components/booking/BookingButton';
 import FaqAccordion from '@/components/site/FaqAccordion';
 import GallerySection from '@/components/site/GallerySection';
 import HeroMedia from '@/components/site/HeroMedia';
 import HeroCarousel from '@/components/site/HeroCarousel';
+import Image from 'next/image';
 import ReviewButton from '@/components/reviews/ReviewButton';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-export const fetchCache = 'force-no-store';
+// Stran je statično predpomnjena (ISR) — obiskovalci dobijo že pripravljen HTML
+// s Vercelovega CDN-ja, brez čakanja na bazo. Spremembe v CMS-ju jo osvežijo
+// takoj (glej revalidatePublic v lib/queries.ts); varnostno osveževanje vsakih 10 min.
+export const revalidate = 600;
 
 export default async function HomePage() {
-  noStore();
-  const [packages, extras, reviews, faq, settings, galleries, heroMedia] = await Promise.all([
+  const [packages, extras, reviews, faq, settings, galleriesWithPhotos, heroMedia] = await Promise.all([
     getPackages(),
     getExtras(),
     getReviews(),
     getFaqItems(),
     getSettings(),
-    getPublicGalleries(),
+    getPublicGalleriesWithPhotos(),
     getPublicHeroMedia(),
   ]);
-
-  // Attach photos to each gallery for the section
-  const galleriesWithPhotos: GalleryWithPhotos[] = (
-    await Promise.all(galleries.map((g) => getPublicGalleryBySlug(g.slug)))
-  ).filter((g): g is GalleryWithPhotos => g !== null);
 
   return (
     <BookingProvider packages={packages} extras={extras}>
@@ -47,12 +40,12 @@ export default async function HomePage() {
         <nav className="sticky top-0 z-40 bg-bg/80 backdrop-blur-md border-b border-line">
           <div className="container-page flex items-center justify-between py-4">
             <a href="/" className="flex items-center" aria-label="Ujete Bedarije Photobooth">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src="/logo.png"
                 alt="Ujete Bedarije Photobooth"
                 width={180}
                 height={72}
+                priority
                 className="h-10 md:h-12 w-auto"
               />
             </a>
@@ -509,8 +502,7 @@ export default async function HomePage() {
         {/* FOOTER */}
         <footer className="border-t border-line py-12 bg-surface">
           <div className="container-page text-center text-sm text-muted">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src="/logo.png"
               alt="Ujete Bedarije Photobooth"
               width={220}
